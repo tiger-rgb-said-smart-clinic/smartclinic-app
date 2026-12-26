@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>SmartClinic — تطبيق المريض</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif; color: #e6f6ff; background: radial-gradient(900px 600px at 70% 0, #0a2a5e, #041330);
+         display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .card { width: 100%; max-width: 380px; text-align: center; background: rgba(6, 24, 58, .6); border: 1px solid rgba(103, 232, 249, .3); border-radius: 24px; padding: 30px 22px; }
+  .ic { font-size: 46px; margin-bottom: 8px; }
+  h1 { font-size: 1.25rem; margin: 0 0 8px; }
+  p { margin: 0 0 16px; color: #9fc3e6; line-height: 1.8; font-size: .95rem; }
+  .brand { font-weight: 800; letter-spacing: .3px; margin-bottom: 18px; color: #7dd3fc; }
+  button { font: inherit; font-weight: 800; border: 0; border-radius: 14px; padding: 11px 22px; cursor: pointer; color: #032036; background: linear-gradient(135deg, #22d3ee, #0ea5e9); }
+  .spin { width: 34px; height: 34px; border: 4px solid rgba(125, 211, 252, .25); border-top-color: #22d3ee; border-radius: 50%; margin: 6px auto 14px; animation: s 1s linear infinite; }
+  @keyframes s { to { transform: rotate(360deg); } }
+  small { display: block; margin-top: 14px; color: #64748b; font-size: .75rem; }
+</style>
+</head>
+<body>
+<main class="card" id="box" aria-live="polite">
+  <div class="brand">SmartClinic</div>
+  <div class="spin"></div>
+  <h1>جاري فتح تطبيق المريض…</h1>
+</main>
+<script>
+/* SmartClinic — fixed address of the patient app.
+   The clinic computer's icon writes the current (changing) address into target.json when it starts and clears it when it stops.
+   This page only forwards a person who holds an invitation code (?i=…) from the clinic. No patient data is here. */
+(function () {
+  var box = document.getElementById('box');
+  var q = new URLSearchParams(location.search);
+  var code = (q.get('i') || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
+  try { if (code) localStorage.setItem('sc_invite', code); else code = localStorage.getItem('sc_invite') || ''; } catch (e) {}
+  if (code && q.get('i')) history.replaceState(null, '', location.pathname); // keep the code out of the address bar
+
+  function show(ic, title, text, retry) {
+    box.innerHTML = '<div class="brand">SmartClinic</div><div class="ic">' + ic + '</div><h1>' + title + '</h1><p>' + text + '</p>' +
+      (retry ? '<button type="button" id="again">إعادة المحاولة</button><small>يُعاد الفحص تلقائياً كل 20 ثانية</small>' : '');
+    var b = document.getElementById('again'); if (b) b.onclick = function () { location.reload(); };
+  }
+  if (!code) { show('🔒', 'هذا التطبيق خاص', 'الدخول بدعوة من المصحة فقط.<br>اطلب الرابط أو رمز QR من إدارة المصحة.', false); return; }
+
+  var timer = null;
+  function offline() {
+    show('🌙', 'التطبيق غير متاح حالياً', 'جهاز المصحة غير متصل الآن.<br>حاول بعد قليل.', true);
+    clearTimeout(timer); timer = setTimeout(check, 20000);
+  }
+  function check() {
+    fetch('target.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (t) {
+      if (!t || !t.online || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(t.url || '')) return offline();
+      // is the clinic computer really answering? (the icon may have been closed without updating this page)
+      var done = false, to = setTimeout(function () { if (!done) { done = true; offline(); } }, 8000);
+      fetch(t.url + '/api/health?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' }).then(function () {
+        if (done) return; done = true; clearTimeout(to);
+        location.replace(t.url + '/api/app-invite/enter?i=' + encodeURIComponent(code));
+      }).catch(function () { if (!done) { done = true; clearTimeout(to); offline(); } });
+    }).catch(offline);
+  }
+  check();
+})();
+</script>
+</body>
+</html>
