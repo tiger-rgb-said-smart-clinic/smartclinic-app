@@ -56,8 +56,9 @@
       if (!t || !t.online || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(t.url || '')) return offline();
       // is the clinic computer really answering? (the icon may have been closed without updating this page)
       var done = false, to = setTimeout(function () { if (!done) { done = true; offline(); } }, 8000);
-      fetch(t.url + '/api/health?t=' + Date.now(), { mode: 'no-cors', cache: 'no-store' }).then(function () {
+      fetch(t.url + '/api/health?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
         if (done) return; done = true; clearTimeout(to);
+        if (!r.ok) return offline(); // e.g. Cloudflare's error page right after the icon was closed
         location.replace(t.url + '/api/app-invite/enter?i=' + encodeURIComponent(code));
       }).catch(function () { if (!done) { done = true; clearTimeout(to); offline(); } });
     }).catch(offline);
